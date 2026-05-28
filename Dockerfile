@@ -1,4 +1,4 @@
-FROM golang:1.19-alpine3.16 as builder
+FROM golang:1.26-alpine3.21 AS builder
 
 # Set workdir
 WORKDIR /sources
@@ -13,7 +13,7 @@ RUN make build
 
 # ----------------------------
 
-FROM alpine:3.16
+FROM alpine:3.21
 
 COPY --from=builder /sources/build/ /usr/local/bin/
 

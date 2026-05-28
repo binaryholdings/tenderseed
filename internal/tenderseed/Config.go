@@ -1,7 +1,6 @@
 package tenderseed
 
 import (
-	"io/ioutil"
 	"os"
 
 	toml "github.com/pelletier/go-toml"
@@ -61,7 +60,7 @@ func WriteConfigToFile(file string, config Config) error {
 		return err
 	}
 
-	err = ioutil.WriteFile(file, bytes, 0600)
+	err = os.WriteFile(file, bytes, 0600)
 	return err
 }
 

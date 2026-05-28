@@ -5,16 +5,17 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"strings"
+	"syscall"
 
 	"github.com/google/subcommands"
-	"github.com/tendermint/tendermint/config"
-	"github.com/tendermint/tendermint/libs/log"
-	tmos "github.com/tendermint/tendermint/libs/os"
-	tmstrings "github.com/tendermint/tendermint/libs/strings"
-	"github.com/tendermint/tendermint/p2p"
-	"github.com/tendermint/tendermint/p2p/pex"
-	"github.com/tendermint/tendermint/version"
+	"github.com/cometbft/cometbft/config"
+	"github.com/cometbft/cometbft/libs/log"
+	"github.com/cometbft/cometbft/p2p"
+	"github.com/cometbft/cometbft/p2p/pex"
+	"github.com/cometbft/cometbft/version"
 
 	"github.com/binaryholdings/tenderseed/internal/tenderseed"
 )
@@ -131,7 +132,7 @@ func (args *StartArgs) Execute(_ context.Context, flagSet *flag.FlagSet, _ ...in
 
 	pexReactor := pex.NewReactor(book, &pex.ReactorConfig{
 		SeedMode: true,
-		Seeds:    tmstrings.SplitAndTrim(args.SeedConfig.Seeds, ",", " "),
+		Seeds:    splitAndTrim(args.SeedConfig.Seeds),
 	})
 	pexReactor.SetLogger(filteredLogger.With("module", "pex"))
 
@@ -144,14 +145,19 @@ func (args *StartArgs) Execute(_ context.Context, flagSet *flag.FlagSet, _ ...in
 	// last
 	sw.SetNodeInfo(nodeInfo)
 
-	tmos.TrapSignal(logger, func() {
+	signalCh := make(chan os.Signal, 1)
+	signal.Notify(signalCh, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(signalCh)
+
+	go func() {
+		<-signalCh
 		logger.Info("shutting down...")
 		book.Save()
 		err := sw.Stop()
 		if err != nil {
 			panic(err)
 		}
-	})
+	}()
 
 	err = sw.Start()
 	if err != nil {
@@ -160,4 +166,18 @@ func (args *StartArgs) Execute(_ context.Context, flagSet *flag.FlagSet, _ ...in
 
 	sw.Wait()
 	return subcommands.ExitSuccess
+}
+
+func splitAndTrim(input string) []string {
+	parts := strings.Split(input, ",")
+	seeds := make([]string, 0, len(parts))
+
+	for _, part := range parts {
+		seed := strings.TrimSpace(part)
+		if seed != "" {
+			seeds = append(seeds, seed)
+		}
+	}
+
+	return seeds
 }
